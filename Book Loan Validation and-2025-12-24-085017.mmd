@@ -1,0 +1,36 @@
+graph TD
+    %% Stiller
+    classDef success fill:#d4edda,stroke:#155724,stroke-width:2px;
+    classDef fail fill:#f8d7da,stroke:#721c24,stroke-width:2px;
+    classDef process fill:#e2e3e5,stroke:#383d41,stroke-width:1px;
+
+    Start((Başla)) --> Req[Kullanıcı Kitap İster]
+    Req --> Validasyon{Üye Validasyonu}
+    
+    %% Üye Kontrol Dalları
+    Validasyon -- Hesap Pasif --> Err1[Hata: Üyelik Durdurulmuş]:::fail
+    Validasyon -- Limit Dolu --> Err2[Hata: Kitap Limiti Aşılmış]:::fail
+    Validasyon -- Gecikmiş Kitap Var --> Err3[Hata: İade Edilmemiş Kitaplar]:::fail
+    
+    %% Başarılı Üye Kontrolü Sonrası
+    Validasyon -- Her Şey Yolunda --> StokCheck{Stok Kontrolü}
+    
+    %% Stok Kontrol Dalları
+    StokCheck -- Stokta Yok --> Err4[Hata: Kitap Bulunamadı]:::fail
+    StokCheck -- Rezerve Edilmiş --> Err5[Hata: Kitap Başkasına Ayrılmış]:::fail
+    
+    %% Stok Var İse
+    StokCheck -- Müsait --> Lock[Kitabı Kilitle - Lock Row]:::process
+    Lock --> RepoUpdate[Book Repo: Durumu 'LOANED' Yap]:::process
+    RepoUpdate --> GetBook[Book Repo: kitapGetir Parametresiyle Çek]:::process
+    
+    %% Transaction ve Kayıt
+    GetBook --> Calc[Teslim Tarihi Hesapla]:::process
+    Calc --> DBTry{DB Kayıt İşlemi}
+    
+    DBTry -- Hata Oluştu --> Rollback[Rollback: İşlemleri Geri Al]:::fail
+    Rollback --> Err6[Hata: Sistem Hatası 500]:::fail
+    
+    %% Mutlu Son
+    DBTry -- Başarılı --> AsyncNotif[Async: Bildirim Servisine İlet]:::process
+    AsyncNotif --> Success([Bitiş: İşlem Başarılı]):::success
